@@ -681,14 +681,13 @@
     };
 
     const formatLossRatio = (val) => {
-      if (val === undefined || val === null || isNaN(val)) return "0.00%";
-      let num = Number(val);
-      if (num <= 50 && num > 0) num = num * 100;
-      return new Intl.NumberFormat("en-US", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      }).format(num) + "%";
-    };
+  if (val === undefined || val === null || isNaN(val)) return "0.00%";
+  const num = Number(val);
+  return new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(num) + "%";
+};
 
     const formatDelta = (val) => {
       if (val === undefined || val === null || isNaN(val)) return "$0.00";
@@ -1062,7 +1061,7 @@
         };
 
         try {
-          const res = await fetch("/simulate", {
+          const res = await fetch("http://127.0.0.1:8000/simulate", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload)
