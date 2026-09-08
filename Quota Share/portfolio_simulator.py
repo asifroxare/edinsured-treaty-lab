@@ -18,7 +18,8 @@ def simulate_portfolio(
     qs_pct,
     ceding_comm_pct,
     cedant_expenses=0.0,
-    reinsurer_expenses=0.0
+    reinsurer_expenses=0.0,
+    treaty_limit=None
 ):
     """
     Simulate a portfolio of risks under a Quota Share treaty.
@@ -28,12 +29,15 @@ def simulate_portfolio(
             risk_id
             sum_insured
             premium
+            gross_earned_premium (optional; defaults to premium)
             claim
 
         qs_pct: Quota Share percentage as a decimal.
         ceding_comm_pct: Ceding commission as a decimal.
         cedant_expenses: Portfolio-level cedant expenses.
         reinsurer_expenses: Portfolio-level reinsurer expenses.
+        treaty_limit: Maximum gross Sum Insured per individual risk accepted
+            automatically. When omitted, capacity is not classified.
 
     Returns:
         Structured portfolio-level simulation result.
@@ -55,6 +59,9 @@ def simulate_portfolio(
     if reinsurer_expenses < 0:
         raise ValueError("Reinsurer expenses cannot be negative.")
 
+    if treaty_limit is not None and treaty_limit < 0:
+        raise ValueError("Treaty limit cannot be negative.")
+
     # --------------------------------------------------
     # 2. SIMULATE EACH RISK
     # --------------------------------------------------
@@ -72,6 +79,20 @@ def simulate_portfolio(
             ceding_comm_pct=ceding_comm_pct
         )
 
+        if treaty_limit is not None:
+            excess_amount = max(risk["sum_insured"] - treaty_limit, 0.0)
+            special_acceptance_required = excess_amount > 0
+            result["capacity"] = {
+                "status": (
+                    "Special Acceptance Required"
+                    if special_acceptance_required
+                    else "Automatic Treaty Acceptance"
+                ),
+                "automatic_acceptance": not special_acceptance_required,
+                "special_acceptance_required": special_acceptance_required,
+                "excess_amount": round(excess_amount, 2)
+            }
+
         risk_results.append(result)
 
     # --------------------------------------------------
@@ -86,6 +107,14 @@ def simulate_portfolio(
     gross_claims = sum(
         result["risk"]["gross_claim"]
         for result in risk_results
+    )
+
+    # Gross earned premium is used only as the denominator of the
+    # portfolio gross loss ratio. Written premium remains the basis for
+    # all Quota Share premium allocation and result calculations.
+    gross_earned_premium = sum(
+        risk.get("gross_earned_premium", risk["premium"])
+        for risk in risks
     )
 
     total_sum_insured = sum(
@@ -171,9 +200,9 @@ def simulate_portfolio(
     # 8. PORTFOLIO LOSS RATIOS
     # --------------------------------------------------
 
-    if gross_premium > 0:
+    if gross_earned_premium > 0:
         gross_loss_ratio = (
-            gross_claims / gross_premium
+            gross_claims / gross_earned_premium
         ) * 100
     else:
         gross_loss_ratio = 0.0
@@ -228,12 +257,18 @@ def simulate_portfolio(
             "number_of_risks": len(risk_results),
             "total_sum_insured": round(total_sum_insured, 2),
             "gross_premium": round(gross_premium, 2),
+            "gross_earned_premium": round(gross_earned_premium, 2),
             "gross_claims": round(gross_claims, 2)
         },
 
         "treaty": {
             "quota_share_pct": qs_pct,
-            "ceding_commission_pct": ceding_comm_pct
+            "ceding_commission_pct": ceding_comm_pct,
+            **(
+                {"treaty_limit": round(treaty_limit, 2)}
+                if treaty_limit is not None
+                else {}
+            )
         },
 
         "gross_metrics": {

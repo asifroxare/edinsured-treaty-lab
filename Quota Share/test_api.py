@@ -48,6 +48,56 @@ class TestSimulationAPI(unittest.TestCase):
         # Check Risk Results
         self.assertEqual(len(data["risks"]), 3)
 
+    def test_gross_earned_premium_changes_only_gross_loss_ratio_basis(self):
+        payload = {
+            "risks": [{
+                "risk_id": "Risk 001",
+                "sum_insured": 1_000_000,
+                "gross_premium": 100_000,
+                "gross_earned_premium": 80_000,
+                "gross_claim": 60_000
+            }],
+            "qs_pct": 0.40,
+            "ceding_comm_pct": 0.30
+        }
+
+        res = client.post("/simulate", json=payload)
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+
+        self.assertEqual(data["portfolio"]["gross_premium"], 100_000)
+        self.assertEqual(data["portfolio"]["gross_earned_premium"], 80_000)
+        self.assertEqual(data["gross_metrics"]["gross_loss_ratio_pct"], 75.00)
+        self.assertEqual(data["reinsurer"]["premium_ceded"], 40_000)
+
+    def test_treaty_limit_capacity_classification(self):
+        payload = self.sample_payload.copy()
+        payload["treaty_limit"] = 10_000_000
+
+        res = client.post("/simulate", json=payload)
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+
+        self.assertEqual(data["risks"][0]["capacity"]["status"], "Automatic Treaty Acceptance")
+        self.assertEqual(data["risks"][1]["capacity"]["status"], "Special Acceptance Required")
+        self.assertEqual(data["risks"][1]["capacity"]["excess_amount"], 5_000_000)
+
+    def test_commission_sensitivity_endpoint(self):
+        payload = {"risks": self.sample_payload["risks"], "qs_pct": 0.40,
+                   "commission_rates": [0.20, 0.30]}
+        res = client.post("/commission-sensitivity", json=payload)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(len(res.json()["rows"]), 2)
+
+    def test_capital_decision_endpoint(self):
+        payload={"current_capital":80,"required_capital":100,"target_ratio_pct":100,
+          "qs":{"gross_relief":30,"recognition_pct":.8,"counterparty_haircut_pct":.25,"annual_cost":5,"implementation_months":2},
+          "equity":{"amount":25,"recognition_pct":1,"annual_return_pct":.1,"issuance_cost":1,"dilution_pct":.05,"implementation_months":4},
+          "debt":{"amount":25,"recognition_pct":.8,"coupon_pct":.08,"issuance_cost":1,"qualifies":True,"implementation_months":3}}
+        res=client.post("/capital-decision",json=payload)
+        self.assertEqual(res.status_code,200)
+        self.assertEqual(len(res.json()["options"]),3)
+
     def test_empty_portfolio_rejected(self):
         bad_payload = self.sample_payload.copy()
         bad_payload["risks"] = []

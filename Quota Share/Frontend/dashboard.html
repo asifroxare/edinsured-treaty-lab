@@ -41,6 +41,10 @@
     .subtitle { font-size: 0.8rem; color: var(--text-muted); }
     .status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; background: rgba(16, 185, 129, 0.1); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.25); }
     .status-dot { width: 6px; height: 6px; background-color: #10b981; border-radius: 50%; box-shadow: 0 0 8px #10b981; }
+    .header-actions { display: flex; align-items: center; gap: 10px; }
+    .header-nav-link { display: inline-flex; align-items: center; padding: 7px 12px; border-radius: var(--radius-sm); border: 1px solid rgba(129, 140, 248, 0.45); background: rgba(129, 140, 248, 0.12); color: #c7d2fe; font-size: 0.78rem; font-weight: 700; text-decoration: none; }
+    .header-nav-link:hover { background: rgba(129, 140, 248, 0.22); border-color: var(--accent); }
+    @media (max-width: 700px) { .header-container { align-items: flex-start; gap: 12px; } .header-actions { flex-direction: column; align-items: flex-end; } .header-nav-link { text-align: center; } }
 
     .main-container { max-width: 1200px; margin: 0 auto; padding: 0 20px; display: flex; flex-direction: column; gap: 24px; }
     .section-card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 22px 24px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25); }
@@ -66,6 +70,13 @@
     .data-table th { background: rgba(11, 15, 25, 0.7); color: var(--text-dim); font-weight: 700; text-transform: uppercase; font-size: 0.72rem; }
     .data-table tr:last-child td { border-bottom: none; }
     .data-table input { background: var(--bg-surface); border: 1px solid var(--border-subtle); color: var(--text-main); border-radius: 4px; padding: 6px 10px; font-size: 0.85rem; font-weight: 600; width: 100%; }
+
+    .capacity-cell { min-width: 230px; }
+    .capacity-status { display: inline-flex; flex-direction: column; gap: 2px; padding: 6px 10px; border-radius: var(--radius-sm); border: 1px solid transparent; font-size: 0.72rem; font-weight: 800; line-height: 1.35; }
+    .capacity-automatic { color: #34d399; background: rgba(16, 185, 129, 0.10); border-color: rgba(16, 185, 129, 0.30); }
+    .capacity-special { color: #fb7185; background: rgba(244, 63, 94, 0.12); border-color: rgba(244, 63, 94, 0.40); }
+    .capacity-excess { color: #fecdd3; font-size: 0.68rem; font-weight: 700; }
+    .data-table tr.special-acceptance-row td { background: rgba(244, 63, 94, 0.045); }
 
     .btn-delete { background: rgba(244, 63, 94, 0.1); border: 1px solid rgba(244, 63, 94, 0.2); color: var(--danger); width: 28px; height: 28px; border-radius: 6px; cursor: pointer; }
     .action-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
@@ -156,6 +167,17 @@
     .feedback-correct { background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); color: #34d399; }
     .feedback-partial { background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.3); color: #fbbf24; }
     .feedback-incorrect { background: rgba(244, 63, 94, 0.1); border: 1px solid rgba(244, 63, 94, 0.3); color: #fb7185; }
+    .sensitivity-current td { background: rgba(56, 189, 248, 0.08); }
+    .margin-positive { color: #34d399; font-weight: 700; }
+    .margin-negative { color: #fb7185; font-weight: 700; }
+    .margin-neutral { color: #fbbf24; font-weight: 700; }
+    .partner-strip { max-width: 1200px; margin: -8px auto 24px; padding: 0 20px; }
+    .partner-strip-inner { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border: 1px solid rgba(56, 189, 248, 0.24); border-radius: var(--radius-md); background: rgba(56, 189, 248, 0.06); }
+    .partner-label { color: var(--primary); font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+    .partner-name { color: #fff; font-size: 0.92rem; font-weight: 750; }
+    .partner-purpose { color: var(--text-muted); font-size: 0.78rem; margin-left: auto; }
+    .app-footer { max-width: 1200px; margin: 28px auto 0; padding: 20px; color: var(--text-dim); font-size: 0.72rem; text-align: center; }
+    @media (max-width: 700px) { .partner-strip-inner { align-items: flex-start; flex-direction: column; gap: 3px; } .partner-purpose { margin-left: 0; } }
   </style>
 </head>
 <body>
@@ -168,12 +190,23 @@
           <p class="subtitle">Interactive Quota Share Reinsurance Simulation & Learning Lab</p>
         </div>
       </div>
-      <div class="status-badge">
-        <div class="status-dot"></div>
-        <span>v1.0.0 Live</span>
+      <div class="header-actions">
+        <a class="header-nav-link" href="/capital-lab">Capital &amp; Solvency Lab</a>
+        <div class="status-badge">
+          <div class="status-dot"></div>
+          <span>v1.0.0 Live</span>
+        </div>
       </div>
     </div>
   </header>
+
+  <aside class="partner-strip" aria-label="Educational partner">
+    <div class="partner-strip-inner">
+      <span class="partner-label">Educational Partner</span>
+      <span class="partner-name">Qian Insurance Broking LLP</span>
+      <span class="partner-purpose">Supporting practical insurance and reinsurance education</span>
+    </div>
+  </aside>
 
   <main class="main-container">
     <!-- 1. PORTFOLIO & BASELINE SETUP -->
@@ -199,6 +232,10 @@
           <input type="number" id="ceding-commission" min="0" max="100" step="1" value="30">
         </div>
         <div class="form-group">
+  <label for="treaty-limit">Treaty Limit ($)</label>
+  <input type="number" id="treaty-limit" min="0" step="100000" value="10000000">
+</div>
+        <div class="form-group">
           <label for="cedant-expenses">Cedant Expenses ($)</label>
           <input type="number" id="cedant-expenses" min="0" step="1000" value="0">
         </div>
@@ -215,7 +252,9 @@
               <th>Risk ID</th>
               <th>Sum Insured ($)</th>
               <th>Gross Premium ($)</th>
+              <th>Gross Earned Premium ($)</th>
               <th>Claim Amount ($)</th>
+              <th>Acceptance Status</th>
               <th>Action</th>
             </tr>
           </thead>
@@ -224,21 +263,27 @@
               <td><input type="text" class="risk-id" value="Risk 001" readonly></td>
               <td><input type="number" class="risk-si" value="10000000" min="0"></td>
               <td><input type="number" class="risk-prem" value="50000" min="0"></td>
+              <td><input type="number" class="risk-gep" value="50000" min="0"></td>
               <td><input type="number" class="risk-claim" value="0" min="0"></td>
+              <td class="capacity-cell risk-capacity"></td>
               <td><button type="button" class="btn-delete" title="Delete Risk">&times;</button></td>
             </tr>
             <tr>
               <td><input type="text" class="risk-id" value="Risk 002" readonly></td>
               <td><input type="number" class="risk-si" value="5000000" min="0"></td>
               <td><input type="number" class="risk-prem" value="75000" min="0"></td>
+              <td><input type="number" class="risk-gep" value="75000" min="0"></td>
               <td><input type="number" class="risk-claim" value="0" min="0"></td>
+              <td class="capacity-cell risk-capacity"></td>
               <td><button type="button" class="btn-delete" title="Delete Risk">&times;</button></td>
             </tr>
             <tr>
               <td><input type="text" class="risk-id" value="Risk 003" readonly></td>
               <td><input type="number" class="risk-si" value="20000000" min="0"></td>
               <td><input type="number" class="risk-prem" value="100000" min="0"></td>
+              <td><input type="number" class="risk-gep" value="100000" min="0"></td>
               <td><input type="number" class="risk-claim" value="0" min="0"></td>
+              <td class="capacity-cell risk-capacity"></td>
               <td><button type="button" class="btn-delete" title="Delete Risk">&times;</button></td>
             </tr>
           </tbody>
@@ -264,6 +309,10 @@
         <div class="metric-card">
           <span class="card-label">Gross Written Premium</span>
           <span class="card-value" id="card-gross-premium">$0.00</span>
+        </div>
+        <div class="metric-card">
+          <span class="card-label">Gross Earned Premium</span>
+          <span class="card-value" id="card-gross-earned-premium">$0.00</span>
         </div>
         <div class="metric-card">
           <span class="card-label">Gross Claims Incurred</span>
@@ -377,11 +426,30 @@
       </div>
     </section>
 
-    <!-- 3. SCENARIO LAB & LEARNING LAYER -->
+    <section class="section-card" id="commission-sensitivity-section">
+      <div class="section-header">
+        <div>
+          <h2>3. Commission Sensitivity & Negotiation</h2>
+          <p class="section-subtext">Compare commission outcomes while holding portfolio, QS percentage, claims and expenses constant.</p>
+        </div>
+        <button type="button" class="btn btn-accent" id="btn-run-commission-sensitivity">Run Commission Sensitivity</button>
+      </div>
+      <div class="educational-note" style="margin-bottom: 16px;">
+        <strong>Interpretation:</strong> Sustainability is measured against the currently entered portfolio experience. It is not a universal recommended commission or a substitute for prospective pricing.
+      </div>
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead><tr><th>Commission</th><th>Commission Amount</th><th>Cedant Result</th><th>Reinsurer Result</th><th>Reinsurer Margin</th><th>Break-even Commission</th><th>Headroom / Shortfall</th><th>Portfolio Indication</th></tr></thead>
+          <tbody id="commission-sensitivity-rows"><tr><td colspan="8" style="color: var(--text-muted);">Run the analysis to compare commission rates.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. SCENARIO LAB & LEARNING LAYER -->
     <section class="section-card scenario-lab-section" id="scenario-section">
       <div class="section-header">
         <div>
-          <h2>3. Scenario Lab & Strategic Treaty Synthesis</h2>
+          <h2>4. Scenario Lab & Strategic Treaty Synthesis</h2>
           <p class="section-subtext">Formulate hypotheses, adjust treaty terms, and synthesize core reinsurance principles.</p>
         </div>
         <div class="preset-group">
@@ -658,6 +726,10 @@
     </section>
   </main>
 
+  <footer class="app-footer">
+    Educational partnership does not constitute actuarial, regulatory, legal, or financial advice or validation of simulator outputs.
+  </footer>
+
   <script>
     let baselineData = null;
     let scenarioData = null;
@@ -700,6 +772,7 @@
     document.addEventListener("DOMContentLoaded", () => {
       const qsInput = document.getElementById("qs-percentage");
       const commInput = document.getElementById("ceding-commission");
+      const treatyLimitInput = document.getElementById("treaty-limit");
       const cedExpInput = document.getElementById("cedant-expenses");
       const reinExpInput = document.getElementById("reinsurer-expenses");
 
@@ -709,6 +782,40 @@
       const scenarioReinExpInput = document.getElementById("scenario-reinsurer-expenses");
 
       const riskRowsBody = document.getElementById("risk-rows");
+
+      async function runCommissionSensitivity() {
+        const baselineCommission = parseFloat(commInput.value) || 0;
+        const rates = [...new Set([0, 10, 20, 30, 40, 50, baselineCommission])]
+          .sort((a, b) => a - b).map(rate => rate / 100);
+        const payload = {
+          risks: getRisksFromDOM(),
+          qs_pct: (parseFloat(qsInput.value) || 0) / 100,
+          commission_rates: rates,
+          cedant_expenses: parseFloat(cedExpInput.value) || 0,
+          reinsurer_expenses: parseFloat(reinExpInput.value) || 0
+        };
+        const response = await fetch("/commission-sensitivity", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await response.json();
+        if (!response.ok) { alert(data.detail || "Commission sensitivity failed."); return; }
+        const tbody = document.getElementById("commission-sensitivity-rows");
+        tbody.innerHTML = data.rows.map(row => {
+          const current = Math.abs(row.commission_pct - baselineCommission) < 0.001;
+          const marginClass = row.reinsurer_margin_pct === null ? "margin-neutral" :
+            (row.reinsurer_margin_pct > 0 ? "margin-positive" : (row.reinsurer_margin_pct < 0 ? "margin-negative" : "margin-neutral"));
+          const pct = value => value === null ? "N/A" : `${Number(value).toFixed(2)}%`;
+          return `<tr class="${current ? "sensitivity-current" : ""}">
+            <td><strong>${row.commission_pct.toFixed(2)}%${current ? " (Current)" : ""}</strong></td>
+            <td>${formatUSD(row.commission_amount)}</td><td>${formatUSD(row.cedant_result)}</td>
+            <td>${formatUSD(row.reinsurer_result)}</td><td class="${marginClass}">${pct(row.reinsurer_margin_pct)}</td>
+            <td>${pct(row.break_even_commission_pct)}</td><td>${pct(row.headroom_to_break_even_pct)}</td>
+            <td class="${marginClass}">${row.portfolio_indication}</td></tr>`;
+        }).join("");
+      }
+
+      document.getElementById("btn-run-commission-sensitivity").addEventListener("click", runCommissionSensitivity);
 
       const caseStudies = [
         {
@@ -900,11 +1007,14 @@
           <td><input type="text" class="risk-id" value="${idStr}" readonly></td>
           <td><input type="number" class="risk-si" value="5000000" min="0"></td>
           <td><input type="number" class="risk-prem" value="50000" min="0"></td>
+          <td><input type="number" class="risk-gep" value="50000" min="0"></td>
           <td><input type="number" class="risk-claim" value="0" min="0"></td>
+          <td class="capacity-cell risk-capacity"></td>
           <td><button type="button" class="btn-delete" title="Delete Risk">&times;</button></td>
         `;
         attachDeleteHandler(tr.querySelector(".btn-delete"));
         riskRowsBody.appendChild(tr);
+        updateCapacityStatuses();
       });
 
       document.getElementById("btn-reset-portfolio").addEventListener("click", () => {
@@ -913,27 +1023,35 @@
             <td><input type="text" class="risk-id" value="Risk 001" readonly></td>
             <td><input type="number" class="risk-si" value="10000000" min="0"></td>
             <td><input type="number" class="risk-prem" value="50000" min="0"></td>
+            <td><input type="number" class="risk-gep" value="50000" min="0"></td>
             <td><input type="number" class="risk-claim" value="0" min="0"></td>
+            <td class="capacity-cell risk-capacity"></td>
             <td><button type="button" class="btn-delete" title="Delete Risk">&times;</button></td>
           </tr>
           <tr>
             <td><input type="text" class="risk-id" value="Risk 002" readonly></td>
             <td><input type="number" class="risk-si" value="5000000" min="0"></td>
             <td><input type="number" class="risk-prem" value="75000" min="0"></td>
+            <td><input type="number" class="risk-gep" value="75000" min="0"></td>
             <td><input type="number" class="risk-claim" value="0" min="0"></td>
+            <td class="capacity-cell risk-capacity"></td>
             <td><button type="button" class="btn-delete" title="Delete Risk">&times;</button></td>
           </tr>
           <tr>
             <td><input type="text" class="risk-id" value="Risk 003" readonly></td>
             <td><input type="number" class="risk-si" value="20000000" min="0"></td>
             <td><input type="number" class="risk-prem" value="100000" min="0"></td>
+            <td><input type="number" class="risk-gep" value="100000" min="0"></td>
             <td><input type="number" class="risk-claim" value="0" min="0"></td>
+            <td class="capacity-cell risk-capacity"></td>
             <td><button type="button" class="btn-delete" title="Delete Risk">&times;</button></td>
           </tr>
         `;
         riskRowsBody.querySelectorAll(".btn-delete").forEach(attachDeleteHandler);
         qsInput.value = 70;
         commInput.value = 30;
+        treatyLimitInput.value = 10000000;
+        updateCapacityStatuses();
         document.getElementById("comparison-container").style.display = "none";
         scenarioData = null;
         runBaselineSimulation();
@@ -977,6 +1095,45 @@
 
       riskRowsBody.querySelectorAll(".btn-delete").forEach(attachDeleteHandler);
 
+      function evaluateTreatyCapacity(sumInsured, treatyLimit) {
+        const excessAmount = Math.max(sumInsured - treatyLimit, 0);
+        return {
+          specialAcceptanceRequired: excessAmount > 0,
+          excessAmount
+        };
+      }
+
+      function updateCapacityStatuses(backendRisks = null) {
+        const treatyLimit = parseFloat(treatyLimitInput.value) || 0;
+        const rows = riskRowsBody.querySelectorAll("tr");
+
+        rows.forEach((row, index) => {
+          const sumInsured = parseFloat(row.querySelector(".risk-si").value) || 0;
+          const backendCapacity = backendRisks?.[index]?.capacity;
+          const preview = evaluateTreatyCapacity(sumInsured, treatyLimit);
+          const special = backendCapacity
+            ? backendCapacity.special_acceptance_required
+            : preview.specialAcceptanceRequired;
+          const excess = backendCapacity
+            ? Number(backendCapacity.excess_amount) || 0
+            : preview.excessAmount;
+          const cell = row.querySelector(".risk-capacity");
+
+          row.classList.toggle("special-acceptance-row", special);
+          cell.innerHTML = special
+            ? `<span class="capacity-status capacity-special">Special Acceptance Required<span class="capacity-excess">${formatUSD(excess)} above treaty limit</span></span>`
+            : `<span class="capacity-status capacity-automatic">Automatic Treaty Acceptance</span>`;
+        });
+      }
+
+      riskRowsBody.addEventListener("input", (event) => {
+        if (event.target.classList.contains("risk-si")) {
+          updateCapacityStatuses();
+        }
+      });
+      treatyLimitInput.addEventListener("input", () => updateCapacityStatuses());
+      updateCapacityStatuses();
+
       function getRisksFromDOM() {
         const risks = [];
         const rows = riskRowsBody.querySelectorAll("tr");
@@ -985,18 +1142,19 @@
             risk_id: r.querySelector(".risk-id").value || `Risk 00${idx+1}`,
             sum_insured: parseFloat(r.querySelector(".risk-si").value) || 0,
             gross_premium: parseFloat(r.querySelector(".risk-prem").value) || 0,
+            gross_earned_premium: parseFloat(r.querySelector(".risk-gep").value) || 0,
             claim_amount: parseFloat(r.querySelector(".risk-claim").value) || 0
           });
         });
         return risks;
       }
-
       async function runBaselineSimulation() {
         const risks = getRisksFromDOM();
         const qs = parseFloat(qsInput.value) / 100.0;
         const comm = parseFloat(commInput.value) / 100.0;
         const cedExp = parseFloat(cedExpInput.value) || 0;
         const reinExp = parseFloat(reinExpInput.value) || 0;
+        const treatyLimit = parseFloat(treatyLimitInput.value) || 0;
 
         const payload = {
           portfolio: { risks: risks },
@@ -1006,6 +1164,7 @@
             quota_share_pct: qs,
             ceding_commission_percentage: comm,
             ceding_commission_pct: comm,
+            treaty_limit: treatyLimit,
             cedant_expenses: cedExp,
             reinsurer_expenses: reinExp
           }
@@ -1027,6 +1186,7 @@
           }
           baselineData = data;
           renderBaseline(baselineData);
+          updateCapacityStatuses(baselineData.risks);
 
           if (scenarioData) {
             renderComparison(baselineData, scenarioData);
@@ -1046,6 +1206,7 @@
         const comm = parseFloat(scenarioCommInput.value) / 100.0;
         const cedExp = parseFloat(scenarioCedExpInput.value) || 0;
         const reinExp = parseFloat(scenarioReinExpInput.value) || 0;
+        const treatyLimit = parseFloat(treatyLimitInput.value) || 0;
 
         const payload = {
           portfolio: { risks: risks },
@@ -1055,13 +1216,14 @@
             quota_share_pct: qs,
             ceding_commission_percentage: comm,
             ceding_commission_pct: comm,
+            treaty_limit: treatyLimit,
             cedant_expenses: cedExp,
             reinsurer_expenses: reinExp
           }
         };
 
         try {
-          const res = await fetch("http://127.0.0.1:8000/simulate", {
+          const res = await fetch("/simulate", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload)
@@ -1135,6 +1297,7 @@
       function renderBaseline(data) {
         const domRisks = getRisksFromDOM();
         const grossPrem = domRisks.reduce((s, r) => s + r.gross_premium, 0);
+        const grossEarnedPrem = domRisks.reduce((s, r) => s + r.gross_earned_premium, 0);
         const grossClms = domRisks.reduce((s, r) => s + r.claim_amount, 0);
 
         const qsPctRaw = parseFloat(qsInput.value) / 100.0;
@@ -1151,10 +1314,11 @@
         const cedResult = retPrem - retClms + commRec - cedExp;
         const reinResult= cededPrem - recClms - commRec - reinExp;
 
-        const lossRatioVal = grossPrem > 0 ? (grossClms / grossPrem) * 100 : 0;
+        const lossRatioVal = grossEarnedPrem > 0 ? (grossClms / grossEarnedPrem) * 100 : 0;
         const combinedResVal = cedResult + reinResult;
 
         document.getElementById("card-gross-premium").textContent = formatUSD(grossPrem);
+        document.getElementById("card-gross-earned-premium").textContent = formatUSD(grossEarnedPrem);
         document.getElementById("card-gross-claims").textContent = formatUSD(grossClms);
         
         const grossLRElem = document.getElementById("gross-loss-ratio");
