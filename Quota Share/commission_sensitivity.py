@@ -1,6 +1,7 @@
 """Commission sensitivity analysis kept separate from the validated QS engine."""
 
 from portfolio_simulator import simulate_portfolio
+from quota_share import check_percentage
 
 
 def analyze_commission_sensitivity(
@@ -12,8 +13,8 @@ def analyze_commission_sensitivity(
 ):
     if not commission_rates:
         raise ValueError("At least one commission rate is required.")
-    if any(rate < 0 or rate > 1 for rate in commission_rates):
-        raise ValueError("Commission rates must be between 0% and 100%.")
+    for rate in commission_rates:
+        check_percentage("Commission rate", rate)
 
     rows = []
     for rate in sorted(set(commission_rates)):

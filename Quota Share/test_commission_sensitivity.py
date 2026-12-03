@@ -25,3 +25,8 @@ class TestCommissionSensitivity(unittest.TestCase):
     def test_invalid_rate_rejected(self):
         with self.assertRaises(ValueError):
             analyze_commission_sensitivity(self.risks, 0.40, [1.01])
+
+    def test_nan_and_infinite_rates_rejected(self):
+        for bad in (float("nan"), float("inf"), -0.01):
+            with self.assertRaises(ValueError):
+                analyze_commission_sensitivity(self.risks, 0.40, [0.20, bad])

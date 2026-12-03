@@ -460,6 +460,89 @@ class TestPortfolioSimulator(unittest.TestCase):
             "Risk 003"
         )
 
+    # --------------------------------------------------
+    # 13. NEW IN TRANCHE 1: ROUNDING, ODD CENTS, BAD NUMBERS
+    # --------------------------------------------------
+
+    def test_odd_cents_reconcile_to_zero(self):
+        # Before the fix these produced a difference of a few cents.
+        portfolio = [
+            {
+                "risk_id": f"R{i}",
+                "sum_insured": 1000,
+                "premium": 100.05 + i * 0.01,
+                "claim": 33.33 + i * 0.07
+            }
+            for i in range(200)
+        ]
+
+        result = simulate_portfolio(portfolio, qs_pct=0.35, ceding_comm_pct=0.275)
+
+        self.assertEqual(result["reconciliation"]["premium_difference"], 0)
+        self.assertEqual(result["reconciliation"]["claims_difference"], 0)
+        self.assertEqual(result["reconciliation"]["result_difference"], 0)
+
+    def test_random_portfolios_always_reconcile_to_zero(self):
+        # A "fuzz" test: many random portfolios with random cents,
+        # percentages and expenses. Every one must reconcile exactly.
+        import random
+
+        generator = random.Random(2026)  # fixed seed so the test is repeatable
+
+        for _ in range(300):
+            portfolio = []
+            for i in range(generator.randint(1, 40)):
+                portfolio.append({
+                    "risk_id": f"R{i}",
+                    "sum_insured": generator.randint(1, 50_000_000),
+                    "premium": generator.randint(0, 9_000_000) / 100,
+                    "claim": generator.randint(0, 9_000_000) / 100
+                })
+
+            result = simulate_portfolio(
+                portfolio,
+                qs_pct=generator.randint(0, 10000) / 10000,
+                ceding_comm_pct=generator.randint(0, 10000) / 10000,
+                cedant_expenses=generator.randint(0, 500_000) / 100,
+                reinsurer_expenses=generator.randint(0, 500_000) / 100
+            )
+
+            self.assertEqual(result["reconciliation"]["premium_difference"], 0)
+            self.assertEqual(result["reconciliation"]["claims_difference"], 0)
+            self.assertEqual(result["reconciliation"]["result_difference"], 0)
+
+    def test_nan_infinity_and_text_are_rejected(self):
+        good = {"risk_id": "A", "sum_insured": 1_000_000, "premium": 100_000, "claim": 10_000}
+
+        for field in ("sum_insured", "premium", "claim"):
+            for bad in (float("nan"), float("inf"), "abc", None):
+                risk = dict(good)
+                risk[field] = bad
+                with self.assertRaises(ValueError):
+                    simulate_portfolio([risk], qs_pct=0.40, ceding_comm_pct=0.30)
+
+        for bad in (float("nan"), float("inf")):
+            with self.assertRaises(ValueError):
+                simulate_portfolio([good], 0.40, 0.30, cedant_expenses=bad)
+            with self.assertRaises(ValueError):
+                simulate_portfolio([good], 0.40, 0.30, reinsurer_expenses=bad)
+            with self.assertRaises(ValueError):
+                simulate_portfolio([good], 0.40, 0.30, treaty_limit=bad)
+
+    def test_negative_earned_premium_rejected(self):
+        with self.assertRaises(ValueError):
+            simulate_portfolio(
+                [{"risk_id": "A", "sum_insured": 1, "premium": 100,
+                  "gross_earned_premium": -5, "claim": 0}],
+                qs_pct=0.40, ceding_comm_pct=0.30
+            )
+
+    def test_zero_quota_share_and_zero_commission_are_respected(self):
+        result = simulate_portfolio(self.portfolio, qs_pct=0.0, ceding_comm_pct=0.0)
+        self.assertEqual(result["treaty"]["quota_share_pct"], 0.0)
+        self.assertEqual(result["treaty"]["ceding_commission_pct"], 0.0)
+        self.assertEqual(result["reinsurer"]["premium_ceded"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

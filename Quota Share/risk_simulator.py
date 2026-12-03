@@ -9,7 +9,7 @@ The simulator does NOT contain Quota Share mathematics.
 It calls the validated Quota Share Engine in quota_share.py.
 """
 
-from quota_share import calculate_quota_share
+from quota_share import calculate_quota_share, check_amount
 
 
 def simulate_risk(
@@ -43,8 +43,13 @@ def simulate_risk(
     # 1. BASIC RISK VALIDATION
     # --------------------------------------------------
 
-    if sum_insured < 0:
-        raise ValueError("Sum insured cannot be negative.")
+    check_amount("Sum insured", sum_insured)
+    check_amount("Gross premium", premium)
+    check_amount("Gross claims", claim)
+
+    # Work in whole cents so the risk's figures add up exactly.
+    premium = round(premium, 2)
+    claim = round(claim, 2)
 
     # --------------------------------------------------
     # 2. CALL VALIDATED QUOTA SHARE ENGINE

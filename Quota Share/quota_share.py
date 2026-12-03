@@ -15,6 +15,32 @@ V0.1 supports:
 - Reinsurer expenses
 """
 
+import math
+
+
+def check_amount(name, value):
+    """Stop bad money amounts early: must be a real number, finite, not negative."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be a number.")
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be a finite number.")
+    if value < 0:
+        raise ValueError(f"{name} cannot be negative.")
+
+
+def check_percentage(name, value):
+    """Stop bad percentages early: a real number between 0 and 1 (0% to 100%)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be a number between 0% and 100%.")
+    if not math.isfinite(value) or not 0 <= value <= 1:
+        raise ValueError(f"{name} must be between 0% and 100%.")
+
+
+def clean(value):
+    """Round to cents and turn -0.0 into 0.0 so a zero never shows as -0.00."""
+    return round(value, 2) + 0.0
+
+
 def calculate_quota_share(
     gross_premium,
     gross_claims,
@@ -35,45 +61,42 @@ def calculate_quota_share(
     # 1. INPUT VALIDATION
     # --------------------------------------------------
 
-    if gross_premium < 0:
-        raise ValueError("Gross premium cannot be negative.")
+    check_amount("Gross premium", gross_premium)
+    check_amount("Gross claims", gross_claims)
+    check_amount("Cedant expenses", cedant_expenses)
+    check_amount("Reinsurer expenses", reinsurer_expenses)
+    check_percentage("Quota Share percentage", qs_pct)
+    check_percentage("Ceding commission", ceding_comm_pct)
 
-    if gross_claims < 0:
-        raise ValueError("Gross claims cannot be negative.")
-
-    if cedant_expenses < 0:
-        raise ValueError("Cedant expenses cannot be negative.")
-
-    if reinsurer_expenses < 0:
-        raise ValueError("Reinsurer expenses cannot be negative.")
-
-    if not 0 <= qs_pct <= 1:
-        raise ValueError("Quota Share percentage must be between 0% and 100%.")
-
-    if not 0 <= ceding_comm_pct <= 1:
-        raise ValueError("Ceding commission must be between 0% and 100%.")
+    # Work in whole cents from here on, so every figure we show is exact
+    # and the parts always add back up to the whole.
+    gross_premium = round(gross_premium, 2)
+    gross_claims = round(gross_claims, 2)
+    cedant_expenses = round(cedant_expenses, 2)
+    reinsurer_expenses = round(reinsurer_expenses, 2)
 
     # --------------------------------------------------
     # 2. PREMIUM ALLOCATION
     # --------------------------------------------------
 
-    premium_ceded = gross_premium * qs_pct
+    premium_ceded = round(gross_premium * qs_pct, 2)
 
-    premium_retained = gross_premium * (1 - qs_pct)
+    # Retained = whatever is left, so ceded + retained is always the gross.
+    premium_retained = round(gross_premium - premium_ceded, 2)
 
     # --------------------------------------------------
     # 3. CLAIM ALLOCATION
     # --------------------------------------------------
 
-    claims_ceded = gross_claims * qs_pct
+    claims_ceded = round(gross_claims * qs_pct, 2)
 
-    claims_retained = gross_claims * (1 - qs_pct)
+    claims_retained = round(gross_claims - claims_ceded, 2)
 
     # --------------------------------------------------
     # 4. CEDING COMMISSION
     # --------------------------------------------------
 
-    ceding_commission = premium_ceded * ceding_comm_pct
+    ceding_commission = round(premium_ceded * ceding_comm_pct, 2)
 
     # --------------------------------------------------
     # 5. GROSS PORTFOLIO METRICS
@@ -130,7 +153,9 @@ def calculate_quota_share(
     # 8. COMBINED ECONOMICS
     # --------------------------------------------------
 
-    combined_result = cedant_result + reinsurer_result
+    cedant_result = clean(cedant_result)
+    reinsurer_result = clean(reinsurer_result)
+    combined_result = clean(cedant_result + reinsurer_result)
 
     # --------------------------------------------------
     # 9. RETURN STRUCTURED RESULTS

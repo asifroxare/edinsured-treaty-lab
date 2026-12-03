@@ -10,6 +10,7 @@ It calls the validated risk simulator in risk_simulator.py,
 which in turn calls the validated Quota Share Engine.
 """
 
+from quota_share import check_amount, clean
 from risk_simulator import simulate_risk
 
 
@@ -53,14 +54,15 @@ def simulate_portfolio(
     if len(risks) == 0:
         raise ValueError("Portfolio must contain at least one risk.")
 
-    if cedant_expenses < 0:
-        raise ValueError("Cedant expenses cannot be negative.")
+    check_amount("Cedant expenses", cedant_expenses)
+    check_amount("Reinsurer expenses", reinsurer_expenses)
 
-    if reinsurer_expenses < 0:
-        raise ValueError("Reinsurer expenses cannot be negative.")
+    if treaty_limit is not None:
+        check_amount("Treaty limit", treaty_limit)
 
-    if treaty_limit is not None and treaty_limit < 0:
-        raise ValueError("Treaty limit cannot be negative.")
+    # Work in whole cents so the totals add up exactly.
+    cedant_expenses = round(cedant_expenses, 2)
+    reinsurer_expenses = round(reinsurer_expenses, 2)
 
     # --------------------------------------------------
     # 2. SIMULATE EACH RISK
@@ -112,10 +114,11 @@ def simulate_portfolio(
     # Gross earned premium is used only as the denominator of the
     # portfolio gross loss ratio. Written premium remains the basis for
     # all Quota Share premium allocation and result calculations.
-    gross_earned_premium = sum(
-        risk.get("gross_earned_premium", risk["premium"])
-        for risk in risks
-    )
+    gross_earned_premium = 0.0
+    for risk in risks:
+        earned = risk.get("gross_earned_premium", risk["premium"])
+        check_amount("Gross earned premium", earned)
+        gross_earned_premium += round(earned, 2)
 
     total_sum_insured = sum(
         result["risk"]["sum_insured"]
@@ -329,15 +332,9 @@ def simulate_portfolio(
         },
 
         "reconciliation": {
-            "premium_difference": round(
-                premium_reconciliation, 2
-            ),
-            "claims_difference": round(
-                claims_reconciliation, 2
-            ),
-            "result_difference": round(
-                result_reconciliation, 2
-            )
+            "premium_difference": clean(premium_reconciliation),
+            "claims_difference": clean(claims_reconciliation),
+            "result_difference": clean(result_reconciliation)
         },
 
         "risks": risk_results

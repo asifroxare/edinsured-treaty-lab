@@ -3,6 +3,7 @@ import traceback
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from fastapi import FastAPI, HTTPException
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
@@ -10,16 +11,27 @@ from pydantic import BaseModel, Field
 from portfolio_simulator import simulate_portfolio
 from commission_sensitivity import analyze_commission_sensitivity
 from capital_decision import compare_capital_options
+from request_helpers import first_given, treaty_field, build_risk_list, format_validation_errors
 
 app = FastAPI(title="EdInsured Treaty Lab API")
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request, exc):
+    # A clean 422 with a readable message. The value the user sent is not echoed
+    # back, because values such as NaN cannot be written as JSON and would crash.
+    return JSONResponse(
+        status_code=422,
+        content={"detail": format_validation_errors(exc.errors())}
+    )
+
 
 BASE_DIR = Path(__file__).resolve().parent
 FRONTEND_DIR = BASE_DIR / "Frontend"
@@ -31,13 +43,13 @@ FRONTEND_DIR = BASE_DIR / "Frontend"
 class RiskItem(BaseModel):
     risk_id: Optional[str] = None
     id: Optional[str] = None
-    sum_insured: float = Field(default=0.0, ge=0)
-    premium: Optional[float] = None
-    gross_premium: Optional[float] = None
-    gross_earned_premium: Optional[float] = Field(None, ge=0.0)
-    claim: Optional[float] = None
-    claim_amount: Optional[float] = None
-    gross_claim: Optional[float] = None
+    sum_insured: float = Field(ge=0, allow_inf_nan=False)
+    premium: Optional[float] = Field(None, ge=0.0, allow_inf_nan=False)
+    gross_premium: Optional[float] = Field(None, ge=0.0, allow_inf_nan=False)
+    gross_earned_premium: Optional[float] = Field(None, ge=0.0, allow_inf_nan=False)
+    claim: Optional[float] = Field(None, ge=0.0, allow_inf_nan=False)
+    claim_amount: Optional[float] = Field(None, ge=0.0, allow_inf_nan=False)
+    gross_claim: Optional[float] = Field(None, ge=0.0, allow_inf_nan=False)
 
 class PortfolioWrapper(BaseModel):
     risks: List[RiskItem] = Field(default_factory=list)
@@ -49,9 +61,9 @@ class TreatyConfig(BaseModel):
     ceding_commission_pct: Optional[float] = Field(None, ge=0.0, le=1.0)
     ceding_commission_percentage: Optional[float] = Field(None, ge=0.0, le=1.0)
     ceding_comm_pct: Optional[float] = Field(None, ge=0.0, le=1.0)
-    treaty_limit: Optional[float] = Field(None, ge=0.0)
-    cedant_expenses: Optional[float] = Field(0.0, ge=0.0)
-    reinsurer_expenses: Optional[float] = Field(0.0, ge=0.0)
+    treaty_limit: Optional[float] = Field(None, ge=0.0, allow_inf_nan=False)
+    cedant_expenses: Optional[float] = Field(None, ge=0.0, allow_inf_nan=False)
+    reinsurer_expenses: Optional[float] = Field(None, ge=0.0, allow_inf_nan=False)
 
 class SimulationPayload(BaseModel):
     risks: Optional[List[RiskItem]] = None
@@ -63,16 +75,16 @@ class SimulationPayload(BaseModel):
     ceding_commission_pct: Optional[float] = Field(None, ge=0.0, le=1.0)
     ceding_commission_percentage: Optional[float] = Field(None, ge=0.0, le=1.0)
     ceding_comm_pct: Optional[float] = Field(None, ge=0.0, le=1.0)
-    treaty_limit: Optional[float] = Field(None, ge=0.0)
-    cedant_expenses: Optional[float] = Field(0.0, ge=0.0)
-    reinsurer_expenses: Optional[float] = Field(0.0, ge=0.0)
+    treaty_limit: Optional[float] = Field(None, ge=0.0, allow_inf_nan=False)
+    cedant_expenses: Optional[float] = Field(None, ge=0.0, allow_inf_nan=False)
+    reinsurer_expenses: Optional[float] = Field(None, ge=0.0, allow_inf_nan=False)
 
 class CommissionSensitivityPayload(BaseModel):
     risks: List[RiskItem] = Field(min_length=1)
     qs_pct: float = Field(ge=0.0, le=1.0)
     commission_rates: List[float] = Field(min_length=1)
-    cedant_expenses: float = Field(0.0, ge=0.0)
-    reinsurer_expenses: float = Field(0.0, ge=0.0)
+    cedant_expenses: float = Field(0.0, ge=0.0, allow_inf_nan=False)
+    reinsurer_expenses: float = Field(0.0, ge=0.0, allow_inf_nan=False)
 
 # --------------------------------------------------
 # Endpoints
@@ -114,41 +126,31 @@ def simulate_treaty(payload: SimulationPayload):
         if not raw_risks or len(raw_risks) == 0:
             raise HTTPException(status_code=422, detail="Portfolio must contain at least one risk.")
 
-        formatted_risks = []
-        for idx, r in enumerate(raw_risks):
-            prem = r.premium if r.premium is not None else (r.gross_premium if r.gross_premium is not None else 0.0)
-            earned_prem = r.gross_earned_premium if r.gross_earned_premium is not None else prem
-            clm = r.claim if r.claim is not None else (
-                r.claim_amount if r.claim_amount is not None else (
-                    r.gross_claim if r.gross_claim is not None else 0.0
-                )
-            )
-            formatted_risks.append({
-                "risk_id": r.risk_id or r.id or f"Risk 00{idx+1}",
-                "sum_insured": float(r.sum_insured),
-                "premium": float(prem),
-                "gross_earned_premium": float(earned_prem),
-                "claim": float(clm)
-            })
+        formatted_risks = build_risk_list(raw_risks)
 
         t = payload.treaty
-        qs_val = (
-            payload.qs_pct or payload.quota_share_pct or payload.quota_share_percentage or
-            (t.qs_pct if t else None) or (t.quota_share_pct if t else None) or (t.quota_share_percentage if t else None) or
-            0.40
-        )
 
-        comm_val = (
-            payload.ceding_comm_pct or payload.ceding_commission_pct or payload.ceding_commission_percentage or
-            (t.ceding_comm_pct if t else None) or (t.ceding_commission_pct if t else None) or (t.ceding_commission_percentage if t else None) or
-            0.30
+        # first_given keeps a real 0 (0% is a valid entry). There are NO hidden
+        # defaults: if the percentage is missing, the user is told so.
+        qs_val = first_given(
+            payload.qs_pct, payload.quota_share_pct, payload.quota_share_percentage,
+            treaty_field(t, "qs_pct"), treaty_field(t, "quota_share_pct"),
+            treaty_field(t, "quota_share_percentage")
         )
+        comm_val = first_given(
+            payload.ceding_comm_pct, payload.ceding_commission_pct,
+            payload.ceding_commission_percentage,
+            treaty_field(t, "ceding_comm_pct"), treaty_field(t, "ceding_commission_pct"),
+            treaty_field(t, "ceding_commission_percentage")
+        )
+        if qs_val is None:
+            raise HTTPException(status_code=422, detail="Quota Share percentage is required.")
+        if comm_val is None:
+            raise HTTPException(status_code=422, detail="Ceding commission percentage is required.")
 
-        ced_exp = payload.cedant_expenses or (t.cedant_expenses if t else 0.0) or 0.0
-        rein_exp = payload.reinsurer_expenses or (t.reinsurer_expenses if t else 0.0) or 0.0
-        treaty_limit = payload.treaty_limit if payload.treaty_limit is not None else (
-            t.treaty_limit if t else None
-        )
+        ced_exp = first_given(payload.cedant_expenses, treaty_field(t, "cedant_expenses"), 0.0)
+        rein_exp = first_given(payload.reinsurer_expenses, treaty_field(t, "reinsurer_expenses"), 0.0)
+        treaty_limit = first_given(payload.treaty_limit, treaty_field(t, "treaty_limit"))
 
         result = simulate_portfolio(
             risks=formatted_risks,
@@ -169,22 +171,8 @@ def simulate_treaty(payload: SimulationPayload):
 
 @app.post("/commission-sensitivity")
 def commission_sensitivity(payload: CommissionSensitivityPayload):
-    risks = []
-    for idx, risk in enumerate(payload.risks):
-        premium = risk.premium if risk.premium is not None else (risk.gross_premium or 0.0)
-        claim = risk.claim if risk.claim is not None else (
-            risk.claim_amount if risk.claim_amount is not None else (risk.gross_claim or 0.0)
-        )
-        risks.append({
-            "risk_id": risk.risk_id or risk.id or f"Risk 00{idx + 1}",
-            "sum_insured": float(risk.sum_insured),
-            "premium": float(premium),
-            "gross_earned_premium": float(
-                risk.gross_earned_premium if risk.gross_earned_premium is not None else premium
-            ),
-            "claim": float(claim),
-        })
     try:
+        risks = build_risk_list(payload.risks)
         return analyze_commission_sensitivity(
             risks, payload.qs_pct, payload.commission_rates,
             payload.cedant_expenses, payload.reinsurer_expenses

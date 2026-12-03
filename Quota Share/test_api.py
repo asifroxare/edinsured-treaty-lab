@@ -110,6 +110,132 @@ class TestSimulationAPI(unittest.TestCase):
         res = client.post("/simulate", json=bad_payload)
         self.assertEqual(res.status_code, 422)
 
+    # ----------------------------------------------------------
+    # Tranche 1: zero values, missing values, bad numbers
+    # ----------------------------------------------------------
+
+    def ui_style_payload(self, qs, comm):
+        """The kind of request the dashboard sends (settings inside a 'treaty' block)."""
+        return {
+            "risks": [{
+                "risk_id": "Risk 001", "sum_insured": 1_000_000,
+                "gross_premium": 100_000, "claim_amount": 60_000
+            }],
+            "treaty": {"quota_share_pct": qs, "ceding_commission_pct": comm}
+        }
+
+    def test_zero_quota_share_is_respected(self):
+        # Before the fix, 0% silently became 40%.
+        payload = self.sample_payload.copy()
+        payload["qs_pct"] = 0.0
+        res = client.post("/simulate", json=payload)
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertEqual(data["reinsurer"]["premium_ceded"], 0)
+        self.assertEqual(data["reinsurer"]["claims_ceded"], 0)
+        self.assertEqual(data["cedant"]["premium_retained"], 225_000)
+
+    def test_zero_commission_is_respected(self):
+        # Before the fix, 0% commission silently became 30%.
+        payload = self.sample_payload.copy()
+        payload["ceding_comm_pct"] = 0.0
+        res = client.post("/simulate", json=payload)
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertEqual(data["cedant"]["commission_received"], 0)
+        self.assertEqual(data["treaty"]["ceding_commission_pct"], 0.0)
+
+    def test_zero_values_inside_treaty_block_are_respected(self):
+        res = client.post("/simulate", json=self.ui_style_payload(0.0, 0.0))
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertEqual(data["reinsurer"]["premium_ceded"], 0)
+        self.assertEqual(data["cedant"]["commission_received"], 0)
+
+    def test_normal_values_inside_treaty_block(self):
+        res = client.post("/simulate", json=self.ui_style_payload(0.40, 0.30))
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertEqual(data["reinsurer"]["premium_ceded"], 40_000)
+        self.assertEqual(data["cedant"]["commission_received"], 12_000)
+
+    def test_missing_quota_share_is_rejected_not_defaulted(self):
+        payload = self.ui_style_payload(None, 0.30)  # blank field arrives as null
+        res = client.post("/simulate", json=payload)
+        self.assertEqual(res.status_code, 422)
+        self.assertIn("Quota Share", res.json()["detail"])
+
+    def test_missing_commission_is_rejected_not_defaulted(self):
+        payload = self.ui_style_payload(0.40, None)
+        res = client.post("/simulate", json=payload)
+        self.assertEqual(res.status_code, 422)
+        self.assertIn("commission", res.json()["detail"].lower())
+
+    def test_missing_premium_or_claim_is_rejected(self):
+        no_claim = self.ui_style_payload(0.40, 0.30)
+        del no_claim["risks"][0]["claim_amount"]
+        self.assertEqual(client.post("/simulate", json=no_claim).status_code, 422)
+
+        no_premium = self.ui_style_payload(0.40, 0.30)
+        del no_premium["risks"][0]["gross_premium"]
+        self.assertEqual(client.post("/simulate", json=no_premium).status_code, 422)
+
+    def test_missing_sum_insured_is_rejected(self):
+        payload = self.ui_style_payload(0.40, 0.30)
+        del payload["risks"][0]["sum_insured"]
+        self.assertEqual(client.post("/simulate", json=payload).status_code, 422)
+
+    def test_negative_amounts_are_rejected(self):
+        for field in ("gross_premium", "claim_amount", "sum_insured"):
+            payload = self.ui_style_payload(0.40, 0.30)
+            payload["risks"][0][field] = -1
+            self.assertEqual(client.post("/simulate", json=payload).status_code, 422)
+
+    def test_nan_is_rejected(self):
+        body = (
+            '{"risks": [{"risk_id": "A", "sum_insured": 1000, '
+            '"gross_premium": NaN, "claim_amount": 10}], '
+            '"qs_pct": 0.4, "ceding_comm_pct": 0.3}'
+        )
+        res = client.post("/simulate", content=body, headers={"Content-Type": "application/json"})
+        self.assertEqual(res.status_code, 422)
+        self.assertIsInstance(res.json()["detail"], str)
+
+    def test_automatic_risk_ids_use_three_digits(self):
+        payload = {
+            "risks": [
+                {"sum_insured": 1000, "premium": 100, "claim": 0} for _ in range(10)
+            ],
+            "qs_pct": 0.40, "ceding_comm_pct": 0.30
+        }
+        res = client.post("/simulate", json=payload)
+        self.assertEqual(res.status_code, 200)
+        ids = [item["risk"]["risk_id"] for item in res.json()["risks"]]
+        self.assertEqual(ids[0], "Risk 001")
+        self.assertEqual(ids[9], "Risk 010")
+
+    def test_odd_cents_reconcile_through_the_api(self):
+        payload = {
+            "risks": [
+                {"risk_id": f"R{i}", "sum_insured": 1000,
+                 "premium": 100.05 + i * 0.01, "claim": 33.33 + i * 0.07}
+                for i in range(100)
+            ],
+            "qs_pct": 0.35, "ceding_comm_pct": 0.275
+        }
+        data = client.post("/simulate", json=payload).json()
+        self.assertEqual(data["reconciliation"]["premium_difference"], 0)
+        self.assertEqual(data["reconciliation"]["claims_difference"], 0)
+        self.assertEqual(data["reconciliation"]["result_difference"], 0)
+
+    def test_commission_sensitivity_missing_claim_rejected(self):
+        payload = {
+            "risks": [{"sum_insured": 1000, "premium": 100}],
+            "qs_pct": 0.40, "commission_rates": [0.20]
+        }
+        res = client.post("/commission-sensitivity", json=payload)
+        self.assertEqual(res.status_code, 422)
+
 
 if __name__ == "__main__":
     unittest.main()
